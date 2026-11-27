@@ -8,7 +8,7 @@ import { breadcrumbJsonLd, pageMetadata, webpageJsonLd } from "@/lib/seo";
 
 export const metadata = pageMetadata({
   title: "Changelog",
-  description: `What’s new in Tab Wise ${PRODUCT_VERSION}: keyboard navigation in the side panel, a command palette, Chrome’s own tab groups, and localhost grouping.`,
+  description: `What’s new in Tab Wise ${PRODUCT_VERSION}: Focus mode, a cleaner header and toolbar, Undo toasts, and simpler grouping settings.`,
   path: "/changelog",
 });
 

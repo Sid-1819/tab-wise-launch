@@ -9,7 +9,7 @@ import { breadcrumbJsonLd, pageMetadata, webpageJsonLd } from "@/lib/seo";
 export const metadata = pageMetadata({
   title: "Features",
   description:
-    "Chrome tab manager features: search across tabs, domain groups, saved sessions, recently closed recovery, duplicate cleanup, and a local-first side panel.",
+    "Chrome tab manager features: search across tabs, domain groups, focus mode, undo and recently closed recovery, duplicate cleanup, and a local-first side panel.",
   path: "/features",
 });
 

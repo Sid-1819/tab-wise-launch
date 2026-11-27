@@ -528,6 +528,20 @@ export function WhatsNew() {
           </p>
         </div>
 
+        <div className="mt-10 overflow-hidden rounded-xl border border-hairline bg-surface shadow-sm">
+          <video
+            className="aspect-video w-full"
+            src="/tab-wise-2.7-promo.mp4"
+            poster="/tab-wise-2.7-poster.png"
+            controls
+            playsInline
+            muted
+            loop
+            preload="metadata"
+            aria-label="A 15-second tour of Tab Wise 2.7: search, groups, undo and focus mode"
+          />
+        </div>
+
         <ol className="mt-12 border-t border-hairline">
           {WHATS_NEW_NOTES.map((note) => (
             <li

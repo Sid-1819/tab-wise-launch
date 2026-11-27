@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Search, Layers, Save, History, Copy, Activity, Cpu, Palette, Pin,
+  Search, Layers, Target, History, Copy, Activity, Cpu, Palette, Pin,
 } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,14 +20,15 @@ const FEATURES = [
     body: "Auto-group by domain, or define your own groups. Collapse what you’re not using; surface what you are.",
   },
   {
-    icon: Save,
-    title: "Sessions, saved",
-    body: "Capture an entire window — every tab, in order. Restore it here, or pop it open in a fresh window later.",
+    icon: Target,
+    title: "Focus mode",
+    body: "Set a goal and a timer. New tabs and windows are blocked until you end it, with the countdown on the toolbar icon.",
+    badge: "New",
   },
   {
     icon: History,
     title: "Recover what you closed",
-    body: "Closed a tab you needed? Recently-closed history is one click away, with full URLs and titles intact.",
+    body: "Closed a tab you needed? Undo it from the toast right away, or find it later in recently closed, with full URLs and titles.",
   },
   {
     icon: Copy,
@@ -54,7 +55,7 @@ const FEATURES = [
   {
     icon: Palette,
     title: "Polished, themeable UI",
-    body: "Light, dark, system — with multiple presets you can extend. Built to feel like a native part of Chrome.",
+    body: "Light, dark or system, with a calm layout that feels like a native part of Chrome.",
   },
 ];
 

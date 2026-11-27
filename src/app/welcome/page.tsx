@@ -20,6 +20,10 @@ const STEPS = [
     title: "Pin it",
     body: "Pin Tab Wise from the puzzle-piece menu so the icon stays visible after you close the panel.",
   },
+  {
+    title: "Try Focus mode",
+    body: "Open the ⋯ menu (or press Ctrl/Cmd+K) and choose Start focus mode. Set a goal and a timer, and new tabs stay blocked until you end it.",
+  },
 ] as const;
 
 export const metadata = pageMetadata({
