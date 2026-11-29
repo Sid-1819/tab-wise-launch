@@ -17,7 +17,11 @@ const PERMISSIONS = [
   },
   {
     name: "storage",
-    why: "To save sessions, your settings and theme — locally, in your browser.",
+    why: "To keep your focus session, settings and theme — locally, in your browser.",
+  },
+  {
+    name: "alarms",
+    why: "To end a focus session on time and show the countdown on the toolbar icon.",
   },
   {
     name: "sidePanel",

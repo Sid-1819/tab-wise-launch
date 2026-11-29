@@ -20,6 +20,10 @@ export const FAQS: FaqItem[] = [
     a: "Locally in your browser, via Chrome’s storage API. Nothing is sent to a server. There is no Tab Wise account.",
   },
   {
+    q: "What does Focus mode do?",
+    a: "You set an optional goal and a timer (25, 50 or 90 minutes, or no limit). Until you end it, new tabs and windows in that window are closed, and your open tabs stay as they are. You can also keep tabs on the sites they are on now. The countdown shows on the toolbar icon. It all stays on your device.",
+  },
+  {
     q: "Will it work in Edge, Brave, Arc or other Chromium browsers?",
     a: "It’s built for Chrome’s side panel API, which is supported in most modern Chromium browsers. Behavior may vary slightly outside Chrome.",
   },

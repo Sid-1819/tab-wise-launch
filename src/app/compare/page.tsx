@@ -8,7 +8,7 @@ import { breadcrumbJsonLd, pageMetadata, webpageJsonLd } from "@/lib/seo";
 export const metadata = pageMetadata({
   title: "vs OneTab, Toby and Workona",
   description:
-    "Compare Tab Wise with OneTab, Toby and Workona. A local-first Chrome side-panel tab manager with no account, live tabs, search, groups and saved sessions.",
+    "Compare Tab Wise with OneTab, Toby and Workona. A local-first Chrome side-panel tab manager with no account, live tabs, search, groups and focus mode.",
   path: "/compare",
 });
 
@@ -49,11 +49,11 @@ const ROWS = [
     workona: "Workspaces / resources",
   },
   {
-    label: "Save & restore sessions",
-    tabWise: "Capture a window and restore it later",
-    onetab: "Send tabs to OneTab",
-    toby: "Save collections",
-    workona: "Switch workspaces",
+    label: "Stay on task",
+    tabWise: "Focus mode: goal, timer, new tabs blocked",
+    onetab: "No",
+    toby: "No",
+    workona: "No",
   },
   {
     label: "Reads page content",

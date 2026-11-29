@@ -5,7 +5,7 @@ import { SiteLayout } from "@/components/site/site-layout";
 import { GITHUB_REPO_URL, PRODUCT_NAME } from "@/lib/constants";
 import { breadcrumbJsonLd, pageMetadata, webpageJsonLd } from "@/lib/seo";
 
-const LAST_UPDATED = "June 13, 2026";
+const LAST_UPDATED = "November 27, 2026";
 
 export const metadata = pageMetadata({
   title: "Privacy Policy",
@@ -62,12 +62,12 @@ export default function PrivacyPage() {
             <Section title="The extension">
               <p>
                 <strong className="text-foreground">What we access.</strong> To power search,
-                grouping, sessions and recovery, Tab Wise reads tab metadata from Chrome. That
+                grouping, focus mode and recovery, Tab Wise reads tab metadata from Chrome. That
                 includes page titles, URLs, which tabs belong to which groups, and favicons. It does
                 not scrape, inject into, or transmit the contents of any webpage.
               </p>
               <p>
-                <strong className="text-foreground">Where it is stored.</strong> Saved sessions,
+                <strong className="text-foreground">Where it is stored.</strong> Your focus session (the goal you type, the timer and a count of blocked tabs),
                 settings and preferences are stored locally using Chrome&apos;s{" "}
                 <code className="rounded bg-surface-muted px-1.5 py-0.5 text-foreground">
                   storage
@@ -90,8 +90,13 @@ export default function PrivacyPage() {
                   switch, close and organize your open tabs.
                 </li>
                 <li>
-                  <strong className="text-foreground">storage</strong> — save sessions and
+                  <strong className="text-foreground">storage</strong> — save your focus session and
                   preferences locally in your browser.
+                </li>
+                <li>
+                  <strong className="text-foreground">alarms</strong> — end a focus session on time
+                  and update the countdown on the toolbar icon. Chrome shows no warning for this
+                  permission.
                 </li>
                 <li>
                   <strong className="text-foreground">sidePanel</strong> — render Tab Wise in

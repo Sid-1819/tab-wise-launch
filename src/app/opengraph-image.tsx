@@ -33,7 +33,7 @@ export default function OpenGraphImage() {
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <div style={{ fontSize: 84, lineHeight: 1.05, fontWeight: 500 }}>Tab Wise</div>
           <div style={{ fontSize: 36, lineHeight: 1.3, color: "#4A4E5C", maxWidth: 820 }}>
-            A Chrome side-panel tab manager for search, groups, sessions and recovery.
+            A Chrome side-panel tab manager for search, groups, focus mode and recovery.
           </div>
         </div>
       </div>
