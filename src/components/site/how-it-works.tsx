@@ -20,8 +20,8 @@ const STEPS = [
   {
     icon: Sparkles,
     label: "03",
-    title: "Search, group, save, restore",
-    body: "Bring order to today. Save the session. Pick it back up tomorrow exactly where you left off.",
+    title: "Search, group, focus",
+    body: "Bring order to today. Start focus mode when you need to stay on one thing, and undo anything you close by mistake.",
   },
 ];
 

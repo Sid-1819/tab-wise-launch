@@ -3,11 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRightLeft,
-  Check,
   ChevronDown,
   Chrome,
+  Ellipsis,
+  History,
   Moon,
   PanelRight,
+  Plus,
+  Target,
+  Undo2,
   X,
 } from "lucide-react";
 
@@ -17,14 +21,22 @@ import { CHROME_WEB_STORE_URL, PRODUCT_VERSION } from "@/lib/constants";
 import { CHANGELOG_LEDE, WHATS_NEW_NOTES } from "@/lib/whats-new";
 import { cn } from "@/lib/utils";
 
-const COLORS = [
-  { name: "Blue", value: "#3B82F6", light: false },
-  { name: "Green", value: "#22C55E", light: false },
-  { name: "Amber", value: "#F59E0B", light: true },
-  { name: "Violet", value: "#8B5CF6", light: false },
-  { name: "Pink", value: "#EC4899", light: false },
-  { name: "Teal", value: "#14B8A6", light: false },
+const GROUP_COLOR = "#3B82F6";
+const FOCUS_OPTIONS = [
+  { label: "25 min", minutes: 25 },
+  { label: "50 min", minutes: 50 },
+  { label: "90 min", minutes: 90 },
+  { label: "No limit", minutes: 0 },
 ] as const;
+
+function clock(totalSeconds: number): string {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+type FocusState = { goal: string; left: number | null; blocked: number };
+type UndoState = { label: string; prevTabs: DemoTab[]; prevClosed: string[] };
 
 type WindowId = "this" | "other";
 type Nest = "Docs" | "Code";
@@ -119,13 +131,39 @@ function createTabs(): DemoTab[] {
 
 function VersionPreview({ onClose }: { onClose: () => void }) {
   const [tabs, setTabs] = useState<DemoTab[]>(createTabs);
+  const [closedTitles, setClosedTitles] = useState<string[]>([]);
   const [scope, setScope] = useState<"this" | "all">("this");
   const [threshold, setThreshold] = useState<1 | 3>(1);
   const [activeId, setActiveId] = useState("figma");
-  const [color, setColor] = useState<(typeof COLORS)[number]>(COLORS[0]);
-  const [nested, setNested] = useState(true);
   const [collapsed, setCollapsed] = useState<WindowId[]>([]);
-  const [note, setNote] = useState(`Click around. This is the ${PRODUCT_VERSION} panel, running in the page.`);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [goal, setGoal] = useState("");
+  const [minutes, setMinutes] = useState<number>(25);
+  const [focus, setFocus] = useState<FocusState | null>(null);
+  const [undo, setUndo] = useState<UndoState | null>(null);
+  const undoTimer = useRef<number | undefined>(undefined);
+  const [note, setNote] = useState(
+    `Click around. This is the ${PRODUCT_VERSION} panel, running in the page.`,
+  );
+
+  const focusRunning = focus !== null && focus.left !== null;
+  useEffect(() => {
+    if (!focusRunning) return;
+    const id = window.setInterval(() => {
+      setFocus((f) => {
+        if (!f || f.left === null) return f;
+        if (f.left <= 1) {
+          setNote("Focus session finished. New tabs are open again.");
+          return null;
+        }
+        return { ...f, left: f.left - 1 };
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [focusRunning]);
+
+  useEffect(() => () => window.clearTimeout(undoTimer.current), []);
 
   const visible = tabs.filter((tab) => scope === "all" || tab.window === "this");
   const unused = visible.filter((tab) => tab.staleDays >= threshold && !tab.sleeping);
@@ -148,6 +186,26 @@ function VersionPreview({ onClose }: { onClose: () => void }) {
     };
   });
 
+  /** Close tabs and offer Undo in a toast, like the real panel. */
+  function closeTabs(ids: Set<string>, label: string) {
+    if (ids.size === 0) return;
+    const closing = tabs.filter((tab) => ids.has(tab.id));
+    setUndo({ label, prevTabs: tabs, prevClosed: closedTitles });
+    setTabs(tabs.filter((tab) => !ids.has(tab.id)));
+    setClosedTitles([...closing.map((tab) => tab.title), ...closedTitles]);
+    window.clearTimeout(undoTimer.current);
+    undoTimer.current = window.setTimeout(() => setUndo(null), 6000);
+  }
+
+  function undoClose() {
+    if (!undo) return;
+    setTabs(undo.prevTabs);
+    setClosedTitles(undo.prevClosed);
+    setUndo(null);
+    window.clearTimeout(undoTimer.current);
+    setNote("Brought them back.");
+  }
+
   function sleepUnused() {
     const ids = new Set(unused.map((tab) => tab.id));
     if (ids.size === 0) return;
@@ -161,37 +219,88 @@ function VersionPreview({ onClose }: { onClose: () => void }) {
 
   function closeUnused() {
     const ids = new Set(unused.map((tab) => tab.id));
-    if (ids.size === 0) return;
-    setTabs((current) => current.filter((tab) => !ids.has(tab.id)));
-    setNote(`Closed ${ids.size} unused tab${ids.size === 1 ? "" : "s"}.`);
+    closeTabs(ids, `Closed ${ids.size} unused tab${ids.size === 1 ? "" : "s"}`);
   }
 
   function closeDuplicates() {
-    const removeIds = new Set(visible.filter((tab) => tab.duplicate).map((tab) => tab.id));
-    if (removeIds.size === 0) {
+    const ids = new Set(visible.filter((tab) => tab.duplicate).map((tab) => tab.id));
+    if (ids.size === 0) {
       setNote("No duplicates in this view.");
       return;
     }
-    setTabs((current) => current.filter((tab) => !removeIds.has(tab.id)));
-    setNote("Closed the extra copy. Tracking parameters no longer hide the same page.");
+    closeTabs(ids, "Closed the extra copy");
+  }
+
+  function closeOne(tab: DemoTab) {
+    closeTabs(new Set([tab.id]), `Closed “${tab.title}”`);
   }
 
   function moveTab(tab: DemoTab) {
     const next = tab.window === "this" ? "other" : "this";
-    setTabs((current) => current.map((item) => (item.id === tab.id ? { ...item, window: next } : item)));
+    setTabs((current) =>
+      current.map((item) => (item.id === tab.id ? { ...item, window: next } : item)),
+    );
     setScope("all");
     setNote(`Moved “${tab.title}” to the ${next === "this" ? "focused" : "other"} window.`);
   }
 
+  function newTab() {
+    if (focus) {
+      setFocus({ ...focus, blocked: focus.blocked + 1 });
+      setNote("Blocked. New tabs stay closed until you end focus. Your open tabs are untouched.");
+      return;
+    }
+    const id = `new-${tabs.length}-${Date.now()}`;
+    setTabs((current) => [
+      ...current,
+      {
+        id,
+        title: "New tab",
+        window: "this",
+        group: null,
+        nest: null,
+        staleDays: 0,
+        sleeping: false,
+        duplicate: false,
+      },
+    ]);
+    setActiveId(id);
+    setNote("A new tab opens next to this one.");
+  }
+
+  function startFocus() {
+    setFocus({ goal: goal.trim(), left: minutes > 0 ? minutes * 60 : null, blocked: 0 });
+    setSetupOpen(false);
+    setNote(
+      minutes > 0
+        ? `Focus on. New tabs are blocked for ${minutes} minutes. The countdown shows on the toolbar icon.`
+        : "Focus on. New tabs are blocked until you end it.",
+    );
+  }
+
+  function endFocus() {
+    setNote(
+      focus && focus.blocked > 0
+        ? `Focus ended. ${focus.blocked} new tab${focus.blocked === 1 ? " was" : "s were"} blocked.`
+        : "Focus ended. New tabs are open again.",
+    );
+    setFocus(null);
+  }
+
   function reset() {
     setTabs(createTabs());
+    setClosedTitles([]);
     setScope("this");
     setThreshold(1);
     setActiveId("figma");
-    setColor(COLORS[0]);
-    setNested(true);
     setCollapsed([]);
-    setNote("Preview reset. Try sleep, windows, nesting, and colors again.");
+    setMenuOpen(false);
+    setSetupOpen(false);
+    setGoal("");
+    setMinutes(25);
+    setFocus(null);
+    setUndo(null);
+    setNote("Preview reset. Try focus mode, undo, windows and unused tabs again.");
   }
 
   return (
@@ -228,17 +337,147 @@ function VersionPreview({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <aside className="flex h-full min-h-0 max-h-[34rem] flex-col border-t border-hairline bg-surface-muted/40 p-3 md:max-h-none md:border-l md:border-t-0">
+        <aside className="relative flex h-full min-h-0 max-h-[34rem] flex-col border-t border-hairline bg-surface-muted/40 p-3 md:max-h-none md:border-l md:border-t-0">
           <div className="mb-2 flex items-center justify-between gap-2 px-1">
             <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Tab Wise
             </div>
-            <div className="text-[10px] tabular-nums text-muted-foreground">
-              {visible.length} tabs · v{PRODUCT_VERSION}
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] tabular-nums text-muted-foreground">
+                {visible.length} tabs · v{PRODUCT_VERSION}
+              </span>
+              <button
+                type="button"
+                aria-label="More actions"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                className="inline-flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                <Ellipsis className="size-4" />
+              </button>
             </div>
           </div>
 
-          <div className="mb-2 grid h-7 grid-cols-2 gap-0.5 rounded-md bg-muted/70 p-0.5" role="group" aria-label="Window scope">
+          {menuOpen && (
+            <div
+              role="menu"
+              className="mb-2 rounded-md border border-hairline bg-background p-1 text-xs shadow-sm"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-muted"
+                onClick={() => {
+                  setMenuOpen(false);
+                  if (focus) endFocus();
+                  else setSetupOpen(true);
+                }}
+              >
+                <Target className="size-3.5" />
+                {focus ? "End focus mode" : "Start focus mode"}
+              </button>
+            </div>
+          )}
+
+          {setupOpen && !focus && (
+            <section
+              className="mb-2 rounded-lg border border-hairline bg-background p-3"
+              aria-label="Focus setup"
+            >
+              <div className="flex items-center gap-1.5 text-xs font-medium">
+                <Target className="size-3.5" /> Focus
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                New tabs are blocked until you end focus. Your open tabs stay.
+              </p>
+              <label className="sr-only" htmlFor="preview-goal">
+                Focus goal
+              </label>
+              <input
+                id="preview-goal"
+                value={goal}
+                onChange={(event) => setGoal(event.target.value)}
+                placeholder="What are you working on? (optional)"
+                className="mt-2 h-7 w-full rounded-md border border-input bg-background px-2 text-xs"
+              />
+              <div
+                className="mt-2 grid grid-cols-4 gap-1"
+                role="radiogroup"
+                aria-label="Focus length"
+              >
+                {FOCUS_OPTIONS.map((option) => (
+                  <button
+                    key={option.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={minutes === option.minutes}
+                    className={cn(
+                      "h-7 rounded-md border text-[11px]",
+                      minutes === option.minutes
+                        ? "border-primary bg-primary/10 font-medium"
+                        : "border-hairline text-muted-foreground hover:text-foreground",
+                    )}
+                    onClick={() => setMinutes(option.minutes)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-1.5">
+                <Button type="button" size="sm" className="h-7 flex-1 text-xs" onClick={startFocus}>
+                  Start focus
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-xs"
+                  onClick={() => setSetupOpen(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </section>
+          )}
+
+          {focus && (
+            <section
+              className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2"
+              aria-label="Focus session"
+              aria-live="polite"
+            >
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="font-display text-xl tabular-nums">
+                    {focus.left === null ? "∞" : clock(focus.left)}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {focus.left === null ? "focused" : "left"}
+                  </span>
+                </div>
+                <p className="truncate text-xs">{focus.goal || "Focus mode"}</p>
+                <p className="text-[10px] text-muted-foreground">
+                  New tabs blocked{focus.blocked > 0 ? ` · ${focus.blocked} stopped` : ""}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 shrink-0 text-xs"
+                onClick={endFocus}
+              >
+                End
+              </Button>
+            </section>
+          )}
+
+          <div
+            className="mb-2 grid h-7 grid-cols-2 gap-0.5 rounded-md bg-muted/70 p-0.5"
+            role="group"
+            aria-label="Window scope"
+          >
             {(
               [
                 ["this", "This window"],
@@ -265,10 +504,41 @@ function VersionPreview({ onClose }: { onClose: () => void }) {
             ))}
           </div>
 
+          <div className="mb-2 flex items-center gap-1">
+            <button
+              type="button"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-hairline bg-background px-2 text-[11px] hover:bg-muted"
+              onClick={newTab}
+            >
+              <Plus className="size-3" />
+              New tab
+            </button>
+            <button
+              type="button"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-hairline bg-background px-2 text-[11px] hover:bg-muted"
+              onClick={() =>
+                setNote(
+                  closedTitles.length === 0
+                    ? "Nothing closed yet."
+                    : `Recently closed: ${closedTitles.slice(0, 3).join(", ")}${closedTitles.length > 3 ? "…" : ""}`,
+                )
+              }
+            >
+              <History className="size-3" />
+              Recently closed ({closedTitles.length})
+            </button>
+          </div>
+
           {duplicateCount > 0 && (
             <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-hairline bg-background px-2 py-1.5 text-[11px]">
-              <span>{duplicateCount} duplicate{duplicateCount === 1 ? "" : "s"} of the same page</span>
-              <button type="button" className="font-medium underline underline-offset-2" onClick={closeDuplicates}>
+              <span>
+                {duplicateCount} duplicate{duplicateCount === 1 ? "" : "s"} of the same page
+              </span>
+              <button
+                type="button"
+                className="font-medium underline underline-offset-2"
+                onClick={closeDuplicates}
+              >
                 Close extras
               </button>
             </div>
@@ -330,7 +600,9 @@ function VersionPreview({ onClose }: { onClose: () => void }) {
                         )
                       }
                     >
-                      <ChevronDown className={cn("size-3 transition-transform", isCollapsed && "-rotate-90")} />
+                      <ChevronDown
+                        className={cn("size-3 transition-transform", isCollapsed && "-rotate-90")}
+                      />
                       {section.label}
                     </button>
                   )}
@@ -341,63 +613,29 @@ function VersionPreview({ onClose }: { onClose: () => void }) {
                           <div className="mb-1 flex items-center gap-2 px-1">
                             <span
                               className="size-2 rounded-full"
-                              style={{ backgroundColor: group.name === "GitHub" ? color.value : "var(--color-foreground)" }}
+                              style={{
+                                backgroundColor:
+                                  group.name === "GitHub" ? GROUP_COLOR : "var(--color-foreground)",
+                              }}
                             />
-                            <span className="text-[11px] font-medium">
-                              {group.name}
-                              {group.name === "GitHub" ? ` · ${color.name}` : ""}
+                            <span className="text-[11px] font-medium">{group.name}</span>
+                            <span className="rounded-full bg-muted px-1.5 text-[10px] tabular-nums text-muted-foreground">
+                              {group.tabs.length}
                             </span>
-                            {group.name === "GitHub" && (
-                              <button
-                                type="button"
-                                className="ml-auto text-[10px] text-muted-foreground underline underline-offset-2"
-                                onClick={() => {
-                                  setNested((value) => !value);
-                                  setNote(nested ? "Nesting off. GitHub is one flat list." : "Nesting on. Docs sits inside GitHub.");
-                                }}
-                              >
-                                {nested ? "Nesting on" : "Nesting off"}
-                              </button>
-                            )}
-                          </div>
-                        )}
-                        {group.name === "GitHub" && (
-                          <div className="mb-1.5 flex items-center gap-1 px-1" role="listbox" aria-label="Group color">
-                            {COLORS.map((swatch) => {
-                              const selected = swatch.value === color.value;
-                              return (
-                                <button
-                                  key={swatch.value}
-                                  type="button"
-                                  role="option"
-                                  aria-selected={selected}
-                                  aria-label={swatch.name}
-                                  title={swatch.name}
-                                  className="flex size-4 items-center justify-center rounded-full"
-                                  style={{ backgroundColor: swatch.value }}
-                                  onClick={() => {
-                                    setColor(swatch);
-                                    setNote(`Group color set to ${swatch.name}.`);
-                                  }}
-                                >
-                                  {selected && (
-                                    <Check className={cn("size-2.5", swatch.light ? "text-neutral-950" : "text-white")} />
-                                  )}
-                                </button>
-                              );
-                            })}
                           </div>
                         )}
                         <TabRows
                           tabs={group.tabs}
-                          nested={nested && group.name === "GitHub"}
+                          nested={group.name === "GitHub"}
                           activeId={active?.id}
                           onOpen={(tab) => {
                             setActiveId(tab.id);
                             if (tab.sleeping) {
                               setTabs((current) =>
                                 current.map((item) =>
-                                  item.id === tab.id ? { ...item, sleeping: false, staleDays: 0 } : item,
+                                  item.id === tab.id
+                                    ? { ...item, sleeping: false, staleDays: 0 }
+                                    : item,
                                 ),
                               );
                               setNote(`Woke “${tab.title}”.`);
@@ -406,6 +644,7 @@ function VersionPreview({ onClose }: { onClose: () => void }) {
                             setNote(`Switched to “${tab.title}”.`);
                           }}
                           onMove={moveTab}
+                          onClose={closeOne}
                         />
                       </div>
                     ))}
@@ -418,8 +657,29 @@ function VersionPreview({ onClose }: { onClose: () => void }) {
             {note}
           </p>
 
+          {undo && (
+            <div
+              role="status"
+              className="absolute inset-x-3 bottom-16 z-10 flex items-center justify-between gap-2 rounded-lg border border-hairline bg-foreground px-3 py-2 text-xs text-background shadow-lg"
+            >
+              <span className="min-w-0 truncate">{undo.label}</span>
+              <button
+                type="button"
+                className="inline-flex shrink-0 items-center gap-1 font-medium underline underline-offset-2"
+                onClick={undoClose}
+              >
+                <Undo2 className="size-3" />
+                Undo
+              </button>
+            </div>
+          )}
+
           <div className="mt-3 flex items-center justify-between gap-2 border-t border-hairline pt-3">
-            <button type="button" className="text-[11px] text-muted-foreground underline underline-offset-2" onClick={reset}>
+            <button
+              type="button"
+              className="text-[11px] text-muted-foreground underline underline-offset-2"
+              onClick={reset}
+            >
               Reset preview
             </button>
             <Button asChild size="sm">
@@ -441,12 +701,14 @@ function TabRows({
   activeId,
   onOpen,
   onMove,
+  onClose,
 }: {
   tabs: DemoTab[];
   nested: boolean;
   activeId?: string;
   onOpen: (tab: DemoTab) => void;
   onMove: (tab: DemoTab) => void;
+  onClose: (tab: DemoTab) => void;
 }) {
   const nests: Array<{ label: string | null; tabs: DemoTab[] }> = nested
     ? (["Docs", "Code"] as const)
@@ -458,7 +720,8 @@ function TabRows({
     <div className="space-y-1">
       {nests.map((group) => (
         <div key={group.label ?? "flat"}>
-          {group.label && (
+          {/* A sub-group with a single tab doesn't get its own heading. */}
+          {group.label && group.tabs.length > 1 && (
             <div className="px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
               {group.label}
             </div>
@@ -467,12 +730,16 @@ function TabRows({
             <div
               key={tab.id}
               className={cn(
-                "flex items-center gap-2 rounded-md px-2 py-1.5 text-xs",
+                "flex h-8 items-center gap-2 rounded-md px-2 text-xs",
                 tab.sleeping && "opacity-50",
                 activeId === tab.id ? "bg-background" : "hover:bg-background/70",
               )}
             >
-              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => onOpen(tab)}>
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                onClick={() => onOpen(tab)}
+              >
                 <span
                   className={cn(
                     "size-3 shrink-0 rounded-sm",
@@ -480,8 +747,12 @@ function TabRows({
                   )}
                 />
                 <span className="truncate">{tab.title}</span>
-                {tab.duplicate && <span className="shrink-0 text-[10px] text-muted-foreground">copy</span>}
-                {tab.sleeping && <span className="shrink-0 text-[10px] text-muted-foreground">Sleeping</span>}
+                {tab.duplicate && (
+                  <span className="shrink-0 text-[10px] text-muted-foreground">copy</span>
+                )}
+                {tab.sleeping && (
+                  <span className="shrink-0 text-[10px] text-muted-foreground">Sleeping</span>
+                )}
               </button>
               <button
                 type="button"
@@ -491,6 +762,15 @@ function TabRows({
                 onClick={() => onMove(tab)}
               >
                 <ArrowRightLeft className="size-3" />
+              </button>
+              <button
+                type="button"
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+                aria-label={`Close ${tab.title}`}
+                title="Close"
+                onClick={() => onClose(tab)}
+              >
+                <X className="size-3" />
               </button>
             </div>
           ))}
@@ -514,18 +794,19 @@ export function WhatsNew() {
   }, [open]);
 
   return (
-    <section id="whats-new" className="scroll-mt-20 border-y border-hairline/70 bg-surface-muted/30 py-24 md:py-32">
+    <section
+      id="whats-new"
+      className="scroll-mt-20 border-y border-hairline/70 bg-surface-muted/30 py-24 md:py-32"
+    >
       <div className="container-prose">
         <div ref={headRef} className="reveal max-w-3xl">
           <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
             What’s new · Version {PRODUCT_VERSION}
           </div>
           <h2 className="mt-3 font-display text-3xl leading-tight md:text-5xl">
-            The panel keeps up when the browser doesn’t.
+            A calmer panel, and a way to stay on task.
           </h2>
-          <p className="mt-4 text-lg text-muted-foreground">
-            {CHANGELOG_LEDE}
-          </p>
+          <p className="mt-4 text-lg text-muted-foreground">{CHANGELOG_LEDE}</p>
         </div>
 
         <div className="mt-10 overflow-hidden rounded-xl border border-hairline bg-surface shadow-sm">

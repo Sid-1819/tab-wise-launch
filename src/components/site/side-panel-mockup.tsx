@@ -100,8 +100,8 @@ export function SidePanelMockup() {
                 </div>
 
                 <div className="mt-auto flex items-center justify-between text-[10px] text-muted-foreground">
-                  <span>Session: Tuesday morning</span>
-                  <span>Save</span>
+                  <span>Focus: 24:10 left</span>
+                  <span>End</span>
                 </div>
               </aside>
             </div>
